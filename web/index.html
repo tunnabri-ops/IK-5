@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IK-5 — icon set studio</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --ink:#14181f; --mut:#66707e; --line:#e2e6ec; --acc:#2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --card:#171c24; --ink:#e8ecf2; --mut:#93a0b1; --line:#262e3a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:28px 24px 8px; max-width:1100px; margin:auto; }
+  h1 { margin:0; font-size:30px; letter-spacing:-.02em; } h1 span { color:var(--acc); }
+  p.sub { color:var(--mut); margin:6px 0 0; max-width:640px; }
+  .bar { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); }
+  .bar-in { max-width:1100px; margin:auto; padding:12px 24px; display:flex; flex-wrap:wrap; gap:14px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--mut); }
+  input[type=search], select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); font:inherit; }
+  input[type=search] { width:210px; }
+  button { padding:8px 14px; border:0; border-radius:8px; background:var(--acc); color:#fff; font:inherit; cursor:pointer; }
+  button.ghost { background:var(--card); color:var(--ink); border:1px solid var(--line); }
+  main { max-width:1100px; margin:auto; padding:20px 24px 48px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 8px 12px;
+          display:flex; flex-direction:column; align-items:center; gap:10px; cursor:pointer; color:var(--ink); }
+  .tile:hover { border-color:var(--acc); }
+  .tile small { color:var(--mut); font-size:12px; }
+  .tile .cat { font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); opacity:.7; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(80px); background:var(--ink); color:var(--bg);
+           padding:10px 18px; border-radius:99px; transition:transform .25s; font-size:14px; }
+  #toast.show { transform:translateX(-50%); }
+  #audit { color:var(--mut); font-size:13px; margin:0 0 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IK<span>-5</span> icon studio</h1>
+  <p class="sub">65 icons drawn from parametric recipes on one 24px grid. Change the style once — the whole set follows. Click any icon to copy its SVG.</p>
+</header>
+<div class="bar"><div class="bar-in">
+  <label>Search<input type="search" id="q" placeholder="delete, ai, dark…"></label>
+  <label>Category<select id="cat"><option value="">all</option></select></label>
+  <label>Stroke <span id="strokeVal">1.8</span><input type="range" id="stroke" min="0.8" max="3" step="0.1" value="1.8"></label>
+  <label>Size <span id="sizeVal">28</span><input type="range" id="size" min="16" max="56" step="2" value="28"></label>
+  <label>Colour<input type="color" id="color" value="#2563eb"></label>
+  <label>Background<select id="bg"><option>none</option><option>rounded</option><option>squircle</option><option>circle</option></select></label>
+  <label>Tile colour<input type="color" id="bgcolor" value="#111827"></label>
+  <label>Filled<input type="checkbox" id="filled"></label>
+  <button id="zip">Download ZIP</button>
+  <button id="sprite" class="ghost">Copy sprite</button>
+</div></div>
+<main>
+  <p id="audit"></p>
+  <div class="grid" id="grid"></div>
+</main>
+<div id="toast">Copied</div>
+<script src="../src/ik5.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+for (const c of IK5.categories()) { const o = document.createElement("option"); o.textContent = c; $("cat").append(o); }
+function style() {
+  return { size: +$("size").value, strokeWidth: +$("stroke").value, color: $("color").value,
+           background: $("bg").value, backgroundColor: $("bgcolor").value, filled: $("filled").checked };
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1600); }
+function render() {
+  $("strokeVal").textContent = $("stroke").value;
+  $("sizeVal").textContent = $("size").value;
+  let names = $("q").value ? IK5.searchIcons($("q").value, 65) : IK5.listIcons($("cat").value || undefined);
+  if ($("q").value && $("cat").value) names = names.filter(n => IK5.ICONS[n].cat === $("cat").value);
+  $("grid").innerHTML = names.map(n =>
+    `<button class="tile" data-name="${n}">${IK5.renderIcon(n, style())}<small>${n}</small><span class="cat">${IK5.ICONS[n].cat}</span></button>`).join("")
+    || "<p>No icons match.</p>";
+  const a = IK5.auditSet("all", style());
+  $("audit").textContent = `Set audit: ${a.score}/100` +
+    (a.findings.length ? " · " + a.findings.slice(0, 3).map(f => f.icon + ": " + f.message).join(" · ") : " · no findings");
+}
+$("grid").addEventListener("click", async e => {
+  const tile = e.target.closest(".tile"); if (!tile) return;
+  await navigator.clipboard.writeText(IK5.renderIcon(tile.dataset.name, style()));
+  toast(tile.dataset.name + ".svg copied");
+});
+$("zip").onclick = () => {
+  const files = IK5.renderSet("all", style(), "svg");
+  files["sprite.svg"] = IK5.renderSprite("all", style());
+  const blob = new Blob([IK5.zipStore(files)], { type: "application/zip" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ik5-icons.zip"; a.click();
+  URL.revokeObjectURL(a.href); toast("ZIP downloaded");
+};
+$("sprite").onclick = async () => { await navigator.clipboard.writeText(IK5.renderSprite("all", style())); toast("Sprite copied"); };
+for (const id of ["q","cat","stroke","size","color","bg","bgcolor","filled"])
+  $(id).addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
