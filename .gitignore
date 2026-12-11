@@ -1,0 +1,4 @@
+node_modules/
+ik5-export/
+*.zip
+.DS_Store
